@@ -1,5 +1,7 @@
 # HS-CDN-Recover
 
+English · [Русский](README.ru.md)
+
 Download a Windows Hearthstone client from Blizzard’s CDN when Battle.net has already updated your game. The default is **37.0.0.254477**, the build tested with SoloStone. You can choose another exact US desktop version and one or more client languages.
 
 ## Quick start with PowerShell on Windows
