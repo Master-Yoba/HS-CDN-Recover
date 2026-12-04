@@ -2,7 +2,28 @@
 
 Download a Windows Hearthstone client from Blizzard’s CDN when Battle.net has already updated your game. The default is **37.0.0.254477**, the build tested with SoloStone. You can choose another exact US desktop version and one or more client languages.
 
-## Quick start on Windows
+## Quick start with PowerShell on Windows
+
+Save [download_hearthstone.ps1](https://github.com/Master-Yoba/HS-CDN-Recover/raw/refs/heads/main/download_hearthstone.ps1). Open its folder in File Explorer, type `powershell` in the address bar and press Enter. The script runs with Windows PowerShell 5.0 or later, including PowerShell 7 on Windows, using the built-in .NET libraries.
+
+```powershell
+.\download_hearthstone.ps1
+```
+
+Choose one or more language numbers or codes, or enter `all`. English base files are included. After verification, point SoloStone Setup to the printed folder. The default destination is `%USERPROFILE%\HearthstoneClients\37.0.0.254477`. English alone takes about **12.3 GiB**, plus space for SoloStone's own copy.
+
+To check another version without saving a client, or choose a destination and reuse an existing installation:
+
+```powershell
+.\download_hearthstone.ps1 -Version 36.6.0.253216 -Languages enUS,frFR -Check
+.\download_hearthstone.ps1 -OutputFolder 'D:\HearthstoneClients\37.0.0.254477' -Languages enUS,frFR -Reuse 'D:\Games\Hearthstone'
+```
+
+Use `-List` to print the selected files or `-Jobs 4` to reduce concurrency. Repeat the command with the same destination to resume or add languages. Both tools share a destination marker and verify files before reusing them.
+
+If Windows marks the downloaded script as blocked, review it and use `Unblock-File -LiteralPath .\download_hearthstone.ps1`. If your organization disables local scripts, use the Python version below.
+
+## Quick start with Python on Windows
 
 1. Install [Python 3.10 or newer](https://www.python.org/downloads/windows/). The script uses the Python standard library.
 2. Save [download_hearthstone.py](https://github.com/Master-Yoba/HS-CDN-Recover/raw/refs/heads/main/download_hearthstone.py) in a folder such as Downloads.
@@ -59,5 +80,7 @@ Run the offline regression tests from the repository root:
 ```powershell
 py -3 -m unittest discover -s tests -v
 ```
+
+To test the PowerShell version against the live pinned build, run `.\tests\live-powershell.ps1`. This checks the selected CDN routes and verifies two small files, including resume and repair. It cleans up the temporary files afterward.
 
 This is an unofficial community tool. The repository contains downloader code, documentation and tests. Hearthstone belongs to Blizzard Entertainment.
