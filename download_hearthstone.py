@@ -5,6 +5,7 @@ import hashlib
 import http.client
 from pathlib import Path, PureWindowsPath
 import os
+import ntpath
 import shutil
 import struct
 import tempfile
@@ -225,7 +226,8 @@ def install(data, select, platform='windows'):
         if "Development" in masks and tagged("Development") and not tagged("Production"):
             continue
         path = PureWindowsPath(name)
-        if path.anchor or ".." in path.parts or ":" in name or path.is_reserved():
+        reserved = ntpath.isreserved(name) if hasattr(ntpath, "isreserved") else path.is_reserved()
+        if path.anchor or ".." in path.parts or ":" in name or reserved:
             raise ValueError(f"invalid manifest path {name}")
         if name in paths and paths[name] != (key, size):
             raise ValueError(f"ambiguous manifest path {name}")
