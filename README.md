@@ -94,6 +94,10 @@ Use `--list` to print the selected manifest paths and sizes, `--jobs 4` to reduc
 | **Choose an empty output folder** | Choose a new folder for this build, or the folder previously created by this downloader for the same build. Use `--reuse` to read from a Battle.net installation. |
 | **Insufficient space**, interrupted transfer, or hash mismatch | Free space if needed, then rerun the same command. The tool only moves a new file into place after verification. |
 
+## Can I recover a client from GitHub Pages?
+
+Use the Python or PowerShell client above. On December 4, 2026, Chromium rejected every pinned-build response from all three Blizzard CDN hosts when JavaScript requested it from `https://master-yoba.github.io`. A static version catalog or manually entered build hash would still require reading those same responses. [Phase 0 evidence and reproduction steps](docs/browser-transport.md)
+
 ## Development
 
 Run the offline regression tests from the repository root:
