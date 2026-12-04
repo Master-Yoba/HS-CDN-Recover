@@ -38,6 +38,18 @@ class LookupFailure(Exception):
     """Could not establish availability."""
 
 
+class OutputFolderError(ValueError):
+    pass
+
+
+class SpaceError(ValueError):
+    pass
+
+
+class LanguageError(ValueError):
+    pass
+
+
 def fetch(kind, key, span=None, required_end=0):
     if not re.fullmatch(r"[a-f0-9]{32}(?:\.index)?", key):
         raise ValueError(f"invalid CDN key {key!r}")
@@ -99,10 +111,14 @@ def us_record(seq=None):
     raise LookupFailure("The version catalog did not return a US desktop record.")
 
 
-def resolve(version):
+def noop(*args):
+    pass
+
+
+def resolve(version, *, checkpoint=noop, log=print):
     if version == PIN:
         return BUILD, CDN
-    print(f"Looking up exact desktop version {version} in BlizzTrack...", flush=True)
+    log(f"Looking up exact desktop version {version} in BlizzTrack...", flush=True)
     latest = us_record()
     if latest["version_name"] == version:
         return latest["build_config"], latest["cdn_config"]
@@ -111,10 +127,12 @@ def resolve(version):
     pages = {}
     records = {}
     def history(page):
+        checkpoint()
         if page not in pages:
             pages[page] = catalog("seqn", file="versions", page=page)
         return pages[page]
     def record(seq):
+        checkpoint()
         if seq not in records:
             records[seq] = us_record(seq)
         return records[seq]
@@ -137,7 +155,7 @@ def resolve(version):
             high = middle - 1
     for i, page in enumerate(sorted(range(1, count + 1), key=lambda p: abs(p - max(1, high)))):
         if i and i % 5 == 0:
-            print(f"Checked {i} of {count} history pages...", flush=True)
+            log(f"Checked {i} of {count} history pages...", flush=True)
         for row in history(page)["results"]:
             candidate = record(row["seqn"])
             if candidate["version_name"] == version:
@@ -239,7 +257,7 @@ def install(data, select, platform='windows'):
             raise ValueError(f"Incomplete {platform} client selection: missing {name}")
     for locale in selected:
         if f"Strings/{locale}/GLOBAL.txt" not in paths:
-            raise ValueError(f"missing {platform} strings for {locale} in this build")
+            raise LanguageError(f"missing {platform} strings for {locale} in this build")
     return paths, selected
 
 
@@ -305,17 +323,21 @@ def choose(offered, value):
             return list(dict.fromkeys(["enUS", *(tokens[word] for word in words)]))
         message = "Choose one or more of " + ", ".join(offered) + ", or all."
         if not interactive:
-            raise ValueError(message)
+            raise LanguageError(message)
         print(message)
 
 
-def batched_results(pool, function, items):
+def batched_results(pool, function, items, checkpoint=noop):
+    def execute(item):
+        checkpoint()
+        return function(item)
+
     items = iter(items)
     while batch := list(islice(items, 64)):
-        yield from pool.map(function, batch)
+        yield from pool.map(execute, batch)
 
 
-def make_routes(pool, keys, paths, cdn_key, historic):
+def make_routes(pool, keys, paths, cdn_key, historic, *, checkpoint=noop, log=print, report=noop):
     archive_keys = []
     incomplete = False
     def add_config(key):
@@ -331,7 +353,7 @@ def make_routes(pool, keys, paths, cdn_key, historic):
             if current_key != cdn_key:
                 add_config(current_key)
         except LookupFailure as exc:
-            print(f"Additional current archive lookup skipped: {exc}")
+            log(f"Additional current archive lookup skipped: {exc}")
             incomplete = True
     def load_index(key):
         try:
@@ -340,7 +362,7 @@ def make_routes(pool, keys, paths, cdn_key, historic):
             return None
     wanted = {keys[h]: name for name, (h, _) in paths.items()}
     candidates = {}
-    for index in batched_results(pool, load_index, dict.fromkeys(archive_keys)):
+    for index in batched_results(pool, load_index, dict.fromkeys(archive_keys), checkpoint):
         if index is None:
             incomplete = True
             continue
@@ -359,7 +381,7 @@ def make_routes(pool, keys, paths, cdn_key, historic):
             return fetch("data", archive, (offset, 4), offset + size) == b"BLTE"
         except Missing:
             return False
-    live = {key for key, ok in zip(extents, batched_results(pool, available_archive, extents.items())) if ok}
+    live = {key for key, ok in zip(extents, batched_results(pool, available_archive, extents.items(), checkpoint)) if ok}
     routes = {}
     for encoded, locations in candidates.items():
         for archive, span in locations:
@@ -367,7 +389,7 @@ def make_routes(pool, keys, paths, cdn_key, historic):
                 routes[encoded] = archive, span
                 break
     loose = wanted.keys() - routes.keys()
-    print(f"Checking {len(live)} reachable archives and {len(loose)} individual objects...", flush=True)
+    log(f"Checking {len(live)} reachable archives and {len(loose)} individual objects...", flush=True)
     def probe(encoded):
         try:
             if fetch("data", encoded, (0, 4)) != b"BLTE":
@@ -376,9 +398,11 @@ def make_routes(pool, keys, paths, cdn_key, historic):
             if incomplete:
                 raise LookupFailure(f"Could not locate {wanted[encoded]}. An archive index or configuration is missing, and Blizzard does not serve the loose file.") from exc
             raise Missing(f"{wanted[encoded]} ({encoded}) is missing from the checked CDN routes.") from exc
-    for i, _ in enumerate(batched_results(pool, probe, loose), 1):
+    for i, _ in enumerate(batched_results(pool, probe, loose, checkpoint), 1):
+        if i % 25 == 0 or i == len(loose):
+            report("probe", i, len(loose))
         if i % 250 == 0:
-            print(f"Checked {i:,}/{len(loose):,} individual objects", flush=True)
+            log(f"Checked {i:,}/{len(loose):,} individual objects", flush=True)
     return routes
 
 
@@ -396,7 +420,7 @@ def mac_bundle_permissions(file, name):
             file.chmod(mode | 0o100)
 
 
-def main():
+def main(argv=None, *, checkpoint=noop, report=noop, log=print):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", nargs="?", type=Path, help="empty or resumable directory (default: ~/HearthstoneClients/VERSION)")
     parser.add_argument("--platform", choices=("windows", "macos"),
@@ -409,23 +433,27 @@ def main():
     mode.add_argument("--list", action="store_true", help="list selected files and sizes")
     parser.add_argument("--reuse", type=Path, help="copy matching files from an existing client")
     parser.add_argument("--jobs", type=int, choices=range(1,17), default=8, metavar="1..16")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     version = args.version
     if not re.fullmatch(r"\d+(?:\.\d+){3,4}", version):
         parser.error("use the full numeric version, for example 37.0.0.254477")
-    build_key, cdn_key = resolve(version)
-    print(f"Reading Blizzard's {args.platform} install manifest for {version}...", flush=True)
+    checkpoint()
+    report("metadata")
+    build_key, cdn_key = resolve(version, checkpoint=checkpoint, log=log)
+    checkpoint()
+    log(f"Reading Blizzard's {args.platform} install manifest for {version}...", flush=True)
     try:
         build = config(build_key)
         manifest = metadata(build["install"])
     except Missing as exc:
         raise Missing(f"{version}: Blizzard no longer serves the required build or install metadata. {exc}") from exc
+    checkpoint()
     paths, languages = install(manifest, lambda offered: choose(offered, args.languages), args.platform)
     total = sum(size for _, size in paths.values())
-    print(f"{version} | {', '.join(languages)} | {len(paths):,} files | {total / 1024**3:.2f} GiB", flush=True)
+    log(f"{version} | {', '.join(languages)} | {len(paths):,} files | {total / 1024**3:.2f} GiB", flush=True)
     if args.list:
         for name, (_, size) in paths.items():
-            print(f"{size:12d} {name}")
+            log(f"{size:12d} {name}")
         return
     base = Path.home() / "HearthstoneClients"
     if args.platform == "macos":
@@ -440,19 +468,23 @@ def main():
         if args.platform == "windows" and version == PIN and legacy.is_file() and not marker.exists():
             return
         if root.exists() and any(root.iterdir()):
-            raise ValueError(f"Choose an empty output folder or resume the same platform and build. Folder: {root}")
+            raise OutputFolderError(f"Choose an empty output folder or resume the same platform and build. Folder: {root}")
     if not args.check:
         validate_output()
     try:
         keys = encoding(metadata(build["encoding"]))
     except Missing as exc:
         raise Missing(f"{version}: the encoding table is missing from Blizzard's CDN. {exc}") from exc
-    print("Checking availability on Blizzard's CDN...", flush=True)
+    checkpoint()
+    report("preflight")
+    log("Checking availability on Blizzard's CDN...", flush=True)
     with ThreadPoolExecutor(args.jobs) as pool:
-        archives = make_routes(pool, keys, paths, cdn_key, version != PIN)
-        print("Available: CDN routes cover every selected file. Full hashes are verified during download.", flush=True)
+        archives = make_routes(pool, keys, paths, cdn_key, version != PIN, checkpoint=checkpoint, log=log, report=report)
+        checkpoint()
+        log("Available: CDN routes cover every selected file. Full hashes are verified during download.", flush=True)
         if args.check:
             return
+        report("prepare")
         root.mkdir(exist_ok=True, parents=True)
         validate_output()
         if not marker.exists():
@@ -463,16 +495,18 @@ def main():
                 validate_output()
         needed = 0
         for name, (_, size) in paths.items():
+            checkpoint()
             target = root / name
             if not target.resolve().is_relative_to(root) or target.is_symlink():
                 raise ValueError(f"path escapes output: {name}")
             if not target.is_file() or target.stat().st_size != size:
                 needed += size
         if shutil.disk_usage(root).free < needed:
-            raise ValueError(f"Insufficient space at {root}. Allow {needed / 1024**3:.2f} GiB for remaining files.")
+            raise SpaceError(f"Insufficient space at {root}. Allow {needed / 1024**3:.2f} GiB for remaining files.")
         for directory in sorted({(root / name).parent for name in paths}):
             directory.mkdir(parents=True, exist_ok=True)
-        print(f"Downloading to {root}. Rerun with the same folder to resume.", flush=True)
+        log(f"Downloading to {root}. Rerun with the same folder to resume.", flush=True)
+        report("transfer", 0, len(paths))
         def recover(entry):
             name, (key, size) = entry
             target = root / name
@@ -504,18 +538,22 @@ def main():
                     temp.write_bytes(decoded)
                 if args.platform == "macos":
                     mac_bundle_permissions(temp, name)
+                checkpoint()
                 os.replace(temp, target)
             except (OSError, ValueError, Missing, LookupFailure, zlib.error, http.client.HTTPException) as exc:
                 raise ValueError(f"{name}: {exc}. Rerun with the same folder to resume.") from exc
             finally:
                 temp.unlink(missing_ok=True)
-        for i, _ in enumerate(batched_results(pool, recover, paths.items()), 1):
+        for i, _ in enumerate(batched_results(pool, recover, paths.items(), checkpoint), 1):
+            if i % 10 == 0 or i == len(paths):
+                report("transfer", i, len(paths))
             if i % 250 == 0:
-                print(f"{i}/{len(paths)}", flush=True)
+                log(f"{i}/{len(paths)}", flush=True)
+    checkpoint()
     if args.platform == "macos":
-        print(f"Verified {len(paths):,} files. Mac application: {root / 'Hearthstone.app'}")
+        log(f"Verified {len(paths):,} files. Mac application: {root / 'Hearthstone.app'}")
         return
-    print(f"Verified {len(paths):,} files. In SoloStone Setup, choose this Hearthstone folder:\n{root}")
+    log(f"Verified {len(paths):,} files. In SoloStone Setup, choose this Hearthstone folder:\n{root}")
 
 
 def run():

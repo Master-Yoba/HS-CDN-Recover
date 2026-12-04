@@ -1,0 +1,58 @@
+"""Launcher translations. Diagnostic logs retain the downloader's original messages."""
+
+UI_LANGUAGES = ("English", "Русский", "简体中文")
+
+# Each row follows UI_LANGUAGES order. Game language names use their native spelling.
+TEXT = {
+    "title": ("Hearthstone client downloader", "Загрузка клиента Hearthstone", "炉石传说客户端下载器"),
+    "ui": ("Interface language", "Язык интерфейса", "界面语言"),
+    "version": ("Windows client version", "Версия клиента Windows", "Windows 客户端版本"),
+    "more": ("Load more versions", "Ещё версии", "加载更多版本"),
+    "retry": ("Retry catalog", "Повторить запрос", "重试加载目录"),
+    "catalog_loading": ("Loading catalog…", "Загрузка каталога…", "正在加载版本目录…"),
+    "catalog_error": ("Catalog unavailable. Previously listed versions and the default can still be selected.",
+                      "Каталог недоступен. Можно выбрать ранее загруженную версию или версию по умолчанию.",
+                      "无法加载目录。仍可选择已列出的版本和默认版本。"),
+    "candidates": ("Catalog entries need a CDN check.", "Доступность версий нужно проверить на CDN.", "目录中的版本需要通过 CDN 检查。"),
+    "locales": ("Game languages", "Языки игры", "游戏语言"),
+    "base": ("Shared English base files are always included.", "Общие базовые файлы enUS включаются всегда.", "始终包含共用的英语基础文件。"),
+    "output": ("Download folder", "Папка загрузки", "下载文件夹"),
+    "reuse": ("Reuse files from (optional)", "Взять файлы из (необязательно)", "复用已有文件（可选）"),
+    "browse": ("Browse…", "Обзор…", "浏览…"),
+    "check": ("Check availability", "Проверить доступность", "检查可用性"),
+    "download": ("Download", "Скачать", "下载"),
+    "cancel": ("Cancel", "Отменить", "取消"),
+    "show_log": ("Show details", "Показать подробности", "显示详情"),
+    "hide_log": ("Hide details", "Скрыть подробности", "隐藏详情"),
+    "unchecked": ("This selection has not been checked.", "Эта комбинация ещё не проверена.", "尚未检查当前选择。"),
+    "no_locales": ("Select at least one game language.", "Выберите хотя бы один язык игры.", "请至少选择一种游戏语言。"),
+    "no_output": ("Choose a download folder.", "Выберите папку для загрузки.", "请选择下载文件夹。"),
+    "metadata": ("Reading version and install metadata…", "Чтение данных версии и установки…", "正在读取版本和安装清单…"),
+    "preflight": ("Checking selected files on Blizzard’s CDN…", "Проверка выбранных файлов на CDN Blizzard…", "正在 Blizzard CDN 上检查所选文件…"),
+    "probe": ("Checking individual files: {0}/{1}", "Проверка отдельных файлов: {0}/{1}", "正在检查独立文件：{0}/{1}"),
+    "available": ("Available on the CDN for the selected languages.", "Клиент с выбранными языками доступен на CDN.", "所选语言的客户端在 CDN 上可用。"),
+    "prepare": ("Checking destination and free space…", "Проверка папки и свободного места…", "正在检查目标文件夹和可用空间…"),
+    "transfer": ("Downloading and verifying files: {0}/{1}", "Загрузка и проверка файлов: {0}/{1}", "正在下载并校验文件：{0}/{1}"),
+    "done": ("Download verified. Client folder: {0}", "Загрузка проверена. Папка клиента: {0}", "下载已校验。客户端文件夹：{0}"),
+    "cancelling": ("Cancelling. Waiting for active operations…", "Отмена. Ожидание текущих операций…", "正在取消，请等候当前操作结束…"),
+    "cancelled": ("Cancelled. Verified files can be reused on the next download.",
+                  "Отменено. При повторной загрузке проверенные файлы будут использованы снова.", "已取消。下次下载可复用已校验的文件。"),
+    "missing": ("Unavailable. Required files are missing from Blizzard’s CDN.", "Недоступно. На CDN Blizzard нет нужных файлов.", "不可用。Blizzard CDN 缺少所需文件。"),
+    "indeterminate": ("Availability undetermined. Check your connection or see details and retry.",
+                      "Доступность не определена. Проверьте подключение или откройте подробности и повторите попытку.",
+                      "无法确定可用性。请检查网络连接或查看详情后重试。"),
+    "bad_folder": ("Choose an empty folder or resume the same build in its original folder.",
+                   "Выберите пустую папку или продолжите загрузку той же сборки в прежнюю папку.", "请选择空文件夹，或在原文件夹中续传同一版本。"),
+    "space": ("Insufficient disk space. Free space in the destination and retry.",
+              "Недостаточно места на диске. Освободите место и повторите попытку.", "磁盘空间不足。请释放目标磁盘空间后重试。"),
+    "unsupported": ("This build does not offer all selected languages.", "В этой сборке есть не все выбранные языки.", "此版本不支持所有选定的语言。"),
+    "failed": ("Download or verification failed. See details, then retry in the same folder.",
+               "Ошибка загрузки или проверки. См. подробности и повторите загрузку в ту же папку.",
+               "下载或校验失败。请查看详情，然后在同一文件夹中重试。"),
+}
+
+GAME_NAMES = {
+    "enUS": "English", "deDE": "Deutsch", "esES": "Español (España)", "esMX": "Español (México)",
+    "frFR": "Français", "itIT": "Italiano", "jaJP": "日本語", "koKR": "한국어", "plPL": "Polski",
+    "ptBR": "Português (Brasil)", "ruRU": "Русский", "thTH": "ไทย", "zhCN": "简体中文", "zhTW": "繁體中文",
+}

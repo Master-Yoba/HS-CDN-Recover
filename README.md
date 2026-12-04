@@ -4,6 +4,15 @@ English · [Русский](README.ru.md)
 
 Download a Windows or macOS Hearthstone client from Blizzard’s CDN when Battle.net has already updated your game. The default is **37.0.0.254477**, the build tested with SoloStone. You can choose another exact US desktop version and one or more client languages.
 
+## Windows desktop launcher (x64)
+
+1. Sign in to GitHub and open a successful **Windows desktop downloader** run under **Actions**, or follow the check from the pull request. Under **Artifacts**, download **HS-CDN-Recover-windows-x64**. Extract GitHub’s artifact and open `HS-CDN-Recover.exe`. The executable includes Python and Tk.
+2. Choose the interface language (English, Русский or 简体中文). The default Windows client is **37.0.0.254477**. The dropdown keeps this version even when BlizzTrack is offline. **Load more versions** reads another page of US desktop history.
+3. Select the game languages you want. English base files are included. **Check availability** probes Blizzard’s CDN for this version and language selection without writing a client. Historical catalog entries can be unavailable, and a network or catalog failure can leave availability undetermined.
+4. Choose an empty **Download folder**, or select the folder for a previous download of this build. Optionally choose an existing installation under **Reuse files from**. Click **Download**. The launcher checks availability again and verifies files. **Cancel** waits for active operations. Use the same folder to resume. **Show details** opens the downloader log.
+
+The client is written directly into the chosen folder. Once the launcher reports that verification is complete, select that folder in SoloStone Setup.
+
 ## Quick start with PowerShell on Windows
 
 Save [download_hearthstone.ps1](https://github.com/Master-Yoba/HS-CDN-Recover/raw/refs/heads/main/download_hearthstone.ps1). Open its folder in File Explorer, type `powershell` in the address bar and press Enter. The script runs with Windows PowerShell 5.0 or later, including PowerShell 7 on Windows, using the built-in .NET libraries.
@@ -95,6 +104,17 @@ Use `--list` to print the selected manifest paths and sizes, `--jobs 4` to reduc
 | **Insufficient space**, interrupted transfer, or hash mismatch | Free space if needed, then rerun the same command. The tool only moves a new file into place after verification. |
 
 ## Development
+
+To build the launcher locally, use x64 Python 3.14.10 with Tcl/Tk on Windows. From the repository root in PowerShell:
+
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\python -m pip install --only-binary=:all: --require-hashes -r requirements-windows-build.txt
+.\.venv\Scripts\python -m PyInstaller --clean --noconfirm --onefile --windowed --name HS-CDN-Recover desktop_launcher.py
+(Start-Process .\dist\HS-CDN-Recover.exe -ArgumentList '--smoke-test' -Wait -PassThru).ExitCode
+```
+
+A successful offline smoke test exits with code 0. The Windows workflow runs on pull requests and supports manual dispatch. It tests, builds, smoke-tests the packaged GUI, and retains the executable artifact for 14 days.
 
 Run the offline regression tests from the repository root:
 
