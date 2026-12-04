@@ -4,25 +4,6 @@
 
 Если Battle.net уже обновил Hearthstone, этим скриптом можно скачать нужную версию клиента для Windows или macOS с серверов Blizzard. По умолчанию выбрана **37.0.0.254477** — версия, с которой тестировался SoloStone. Можно указать другую сборку и выбрать один или несколько языков. Для русского клиента выберите **ruRU**. Базовые английские файлы скрипт добавит автоматически.
 
-## Быстрый старт на Mac с Apple Silicon
-
-Сохраните [download_hearthstone.py](https://github.com/Master-Yoba/HS-CDN-Recover/raw/refs/heads/main/download_hearthstone.py) в папку «Загрузки». Понадобится [Python 3.10 или новее для macOS](https://www.python.org/downloads/macos/). Откройте Терминал и выполните:
-
-```sh
-cd ~/Downloads
-python3 download_hearthstone.py
-```
-
-На Mac скрипт автоматически выберет клиент Blizzard для macOS. Выберите нужные языки. По умолчанию файлы сохраняются в `~/HearthstoneClients/macos/37.0.0.254477/`. Английская версия занимает около **12,4 ГиБ**. Оставьте `Hearthstone.app`, папки `Data`, `Strings` и вспомогательные приложения вместе. Исполняемый файл игры и библиотека Unity в этой сборке содержат код для ARM64 и Intel x86-64.
-
-Чтобы проверить доступность русского клиента без загрузки игры, выполните:
-
-```sh
-python3 download_hearthstone.py --languages ruRU --check
-```
-
-Для версии macOS доступны те же параметры Python, что и для Windows. Платформу можно указать явно: `--platform macos` или `--platform windows`. Выбирайте отдельную папку для каждой платформы. Инструкции по установщику SoloStone ниже относятся к версии для Windows.
-
 ## Быстрый старт с PowerShell
 
 1. Сохраните [download_hearthstone.ps1](https://github.com/Master-Yoba/HS-CDN-Recover/raw/refs/heads/main/download_hearthstone.ps1). Подойдёт Windows PowerShell 5.0 или новее, в том числе PowerShell 7 для Windows. Устанавливать Python для этого варианта не нужно.
@@ -66,6 +47,25 @@ python3 download_hearthstone.py --languages ruRU --check
 4. Выберите языки так же, как в версии для PowerShell. Например, `ruRU,frFR` добавит русский и французский. После проверки файлов скрипт выведет путь к папке, которую нужно выбрать в установщике SoloStone.
 
 Если на вашем компьютере Python запускается командой `python`, используйте её вместо `py -3`.
+
+## Быстрый старт на Mac с Apple Silicon
+
+Сохраните [download_hearthstone.py](https://github.com/Master-Yoba/HS-CDN-Recover/raw/refs/heads/main/download_hearthstone.py) в папку «Загрузки». Понадобится [Python 3.10 или новее для macOS](https://www.python.org/downloads/macos/). Откройте Терминал и выполните:
+
+```sh
+cd ~/Downloads
+python3 download_hearthstone.py
+```
+
+На Mac скрипт автоматически выберет клиент Blizzard для macOS. Выберите нужные языки. По умолчанию файлы сохраняются в `~/HearthstoneClients/macos/37.0.0.254477/`. Английская версия занимает около **12,4 ГиБ**. Оставьте `Hearthstone.app`, папки `Data`, `Strings` и вспомогательные приложения вместе. Исполняемый файл игры и библиотека Unity в этой сборке содержат код для ARM64 и Intel x86-64.
+
+Чтобы проверить доступность русского клиента без загрузки игры, выполните:
+
+```sh
+python3 download_hearthstone.py --languages ruRU --check
+```
+
+Для версии macOS доступны те же параметры Python, что и для Windows. Платформу можно указать явно: `--platform macos` или `--platform windows`. Выбирайте отдельную папку для каждой платформы. Инструкции по установщику SoloStone относятся к версии для Windows.
 
 ## Как проверить доступность сборки
 
