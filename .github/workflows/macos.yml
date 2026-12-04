@@ -1,0 +1,20 @@
+name: macOS downloader tests
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - download_hearthstone.py
+      - tests/test_download.py
+      - .github/workflows/macos.yml
+permissions:
+  contents: read
+jobs:
+  apple-silicon:
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test bundle selection, executable modes and resume
+        run: |
+          test "$(uname -m)" = arm64
+          python3 -m unittest discover -s tests -v

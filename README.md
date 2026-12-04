@@ -2,7 +2,26 @@
 
 English · [Русский](README.ru.md)
 
-Download a Windows Hearthstone client from Blizzard’s CDN when Battle.net has already updated your game. The default is **37.0.0.254477**, the build tested with SoloStone. You can choose another exact US desktop version and one or more client languages.
+Download a Windows or macOS Hearthstone client from Blizzard’s CDN when Battle.net has already updated your game. The default is **37.0.0.254477**, the build tested with SoloStone. You can choose another exact US desktop version and one or more client languages.
+
+## Quick start on macOS (Apple Silicon)
+
+Save [download_hearthstone.py](https://github.com/Master-Yoba/HS-CDN-Recover/raw/refs/heads/main/download_hearthstone.py) to Downloads. Use [Python 3.10 or later for macOS](https://www.python.org/downloads/macos/). In Terminal, run:
+
+```sh
+cd ~/Downloads
+python3 download_hearthstone.py
+```
+
+On a Mac, the script selects Blizzard’s macOS manifest automatically. Choose your languages when prompted. The default destination is `~/HearthstoneClients/macos/37.0.0.254477/`. English takes about **12.4 GiB**. Keep `Hearthstone.app` alongside the downloaded `Data`, `Strings` and helper folders. The app executable and Unity runtime in the pinned build both contain native ARM64 and Intel x86-64 code.
+
+To check the English and Russian download without saving a client, run:
+
+```sh
+python3 download_hearthstone.py --languages enUS,ruRU --check
+```
+
+The Python options below also work for macOS. To explicitly select a platform, use `--platform macos` or `--platform windows`. Use a separate output folder for each platform. The SoloStone Setup instructions below apply to the Windows client.
 
 ## Quick start with PowerShell on Windows
 

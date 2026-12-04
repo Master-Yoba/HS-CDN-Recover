@@ -1,4 +1,4 @@
-"""Download a Windows Hearthstone client for SoloStone from Blizzard's CDN (Python 3.10+)."""
+"""Download a Windows or macOS Hearthstone client from Blizzard's CDN (Python 3.10+)."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -101,7 +101,7 @@ def us_record(seq=None):
 def resolve(version):
     if version == PIN:
         return BUILD, CDN
-    print(f"Looking up exact Windows version {version} in BlizzTrack...", flush=True)
+    print(f"Looking up exact desktop version {version} in BlizzTrack...", flush=True)
     latest = us_record()
     if latest["version_name"] == version:
         return latest["build_config"], latest["cdn_config"]
@@ -141,7 +141,7 @@ def resolve(version):
             candidate = record(row["seqn"])
             if candidate["version_name"] == version:
                 return candidate["build_config"], candidate["cdn_config"]
-    raise LookupFailure(f"Version {version} was not found in the US Windows catalog. Check the full version, including any hotfix suffix.")
+    raise LookupFailure(f"Version {version} was not found in the US desktop catalog. Check the full version, including any hotfix suffix.")
 
 
 def checked(data, key):
@@ -195,7 +195,7 @@ def metadata(pair):
     return checked(decode(fetch("data", encoded), encoded), content)
 
 
-def install(data, select):
+def install(data, select, platform='windows'):
     if data[:4] != b"IN\x01\x10":
         raise ValueError("unsupported install manifest")
     groups, count = struct.unpack_from(">HI", data, 4)
@@ -208,6 +208,9 @@ def install(data, select):
         pos = end + 3 + width
     offered = [locale for locale in LANGUAGES if locale in masks]
     selected = select(offered)
+    tag = "OSX" if platform == "macos" else "Windows"
+    if tag not in masks:
+        raise ValueError(f"No {platform} client in this manifest")
     paths = {}
     for i in range(count):
         end = data.index(0, pos)
@@ -217,7 +220,7 @@ def install(data, select):
         pos = end + 21
         def tagged(tag):
             return masks[tag][i//8] & (128 >> (i % 8))
-        if not tagged("Windows") or not tagged("US") or not any(tagged(tag) for tag in selected):
+        if not tagged(tag) or not tagged("US") or not any(tagged(tag) for tag in selected):
             continue
         if "Development" in masks and tagged("Development") and not tagged("Production"):
             continue
@@ -227,11 +230,14 @@ def install(data, select):
         if name in paths and paths[name] != (key, size):
             raise ValueError(f"ambiguous manifest path {name}")
         paths[name] = (key, size)
-    if "Hearthstone.exe" not in paths or "Data/Win/dbf.unity3d" not in paths:
-        raise ValueError("client selection incomplete")
+    required = ("Hearthstone.app/Contents/MacOS/Hearthstone", "Hearthstone.app/Contents/Info.plist",
+                "Data/OSX/dbf.unity3d") if platform == "macos" else ("Hearthstone.exe", "Data/Win/dbf.unity3d")
+    for name in required:
+        if name not in paths:
+            raise ValueError(f"Incomplete {platform} client selection: missing {name}")
     for locale in selected:
         if f"Strings/{locale}/GLOBAL.txt" not in paths:
-            raise ValueError(f"missing Windows strings for {locale} in this build")
+            raise ValueError(f"missing {platform} strings for {locale} in this build")
     return paths, selected
 
 
@@ -374,9 +380,26 @@ def make_routes(pool, keys, paths, cdn_key, historic):
     return routes
 
 
+def mac_bundle_permissions(file, name):
+    """The install manifest carries contents, but no Unix permission bits."""
+    if os.name != "posix" or ".app/" not in name:
+        return
+    with file.open("rb") as handle:
+        magic = handle.read(4)
+    macho = {"feedface", "cefaedfe", "feedfacf", "cffaedfe", "cafebabe", "bebafeca",
+             "cafebabf", "bfbafeca"}
+    if "/Contents/MacOS/" in name or magic.hex() in macho or magic.startswith(b"#!"):
+        mode = file.stat().st_mode
+        if not mode & 0o100:
+            file.chmod(mode | 0o100)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", nargs="?", type=Path, help="empty or resumable directory (default: ~/HearthstoneClients/VERSION)")
+    parser.add_argument("--platform", choices=("windows", "macos"),
+                        default="macos" if sys.platform == "darwin" else "windows",
+                        help="client to download (defaults to macOS on a Mac, Windows elsewhere)")
     parser.add_argument("--version", default=PIN, help=f"exact US desktop version (default: {PIN})")
     parser.add_argument("--languages", help="comma-separated locale codes or all; prompts when omitted")
     mode = parser.add_mutually_exclusive_group()
@@ -389,29 +412,33 @@ def main():
     if not re.fullmatch(r"\d+(?:\.\d+){3,4}", version):
         parser.error("use the full numeric version, for example 37.0.0.254477")
     build_key, cdn_key = resolve(version)
-    print(f"Reading Blizzard's Windows install manifest for {version}...", flush=True)
+    print(f"Reading Blizzard's {args.platform} install manifest for {version}...", flush=True)
     try:
         build = config(build_key)
         manifest = metadata(build["install"])
     except Missing as exc:
         raise Missing(f"{version}: Blizzard no longer serves the required build or install metadata. {exc}") from exc
-    paths, languages = install(manifest, lambda offered: choose(offered, args.languages))
+    paths, languages = install(manifest, lambda offered: choose(offered, args.languages), args.platform)
     total = sum(size for _, size in paths.values())
     print(f"{version} | {', '.join(languages)} | {len(paths):,} files | {total / 1024**3:.2f} GiB", flush=True)
     if args.list:
         for name, (_, size) in paths.items():
             print(f"{size:12d} {name}")
         return
-    root = (args.output or Path.home() / "HearthstoneClients" / version).resolve()
+    base = Path.home() / "HearthstoneClients"
+    if args.platform == "macos":
+        base /= "macos"
+    root = (args.output or base / version).resolve()
+    identity = f"macos:{build_key}" if args.platform == "macos" else build_key
     marker = root / ".solostone-download"
     legacy = root / ".recovery-254477-enUS"
     def validate_output():
-        if marker.is_file() and not marker.is_symlink() and marker.read_text() == build_key:
+        if marker.is_file() and not marker.is_symlink() and marker.read_text() == identity:
             return
-        if version == PIN and legacy.is_file() and not marker.exists():
+        if args.platform == "windows" and version == PIN and legacy.is_file() and not marker.exists():
             return
         if root.exists() and any(root.iterdir()):
-            raise ValueError(f"Choose an empty output folder or resume the same build. Folder: {root}")
+            raise ValueError(f"Choose an empty output folder or resume the same platform and build. Folder: {root}")
     if not args.check:
         validate_output()
     try:
@@ -429,7 +456,7 @@ def main():
         if not marker.exists():
             try:
                 with marker.open("x") as handle:
-                    handle.write(build_key)
+                    handle.write(identity)
             except FileExistsError:
                 validate_output()
         needed = 0
@@ -450,6 +477,8 @@ def main():
             if target.is_symlink():
                 raise ValueError(f"path escapes output: {name}")
             if matches(target, key, size):
+                if args.platform == "macos":
+                    mac_bundle_permissions(target, name)
                 return
             source = args.reuse / name if args.reuse else None
 
@@ -471,6 +500,8 @@ def main():
                     if len(decoded) != size:
                         raise ValueError(f"size mismatch: {name}")
                     temp.write_bytes(decoded)
+                if args.platform == "macos":
+                    mac_bundle_permissions(temp, name)
                 os.replace(temp, target)
             except (OSError, ValueError, Missing, LookupFailure, zlib.error, http.client.HTTPException) as exc:
                 raise ValueError(f"{name}: {exc}. Rerun with the same folder to resume.") from exc
@@ -479,6 +510,9 @@ def main():
         for i, _ in enumerate(batched_results(pool, recover, paths.items()), 1):
             if i % 250 == 0:
                 print(f"{i}/{len(paths)}", flush=True)
+    if args.platform == "macos":
+        print(f"Verified {len(paths):,} files. Mac application: {root / 'Hearthstone.app'}")
+        return
     print(f"Verified {len(paths):,} files. In SoloStone Setup, choose this Hearthstone folder:\n{root}")
 
 

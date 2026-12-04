@@ -1,6 +1,10 @@
 """Exercise the downloader with generated manifests and no network or game files."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import hashlib
+import os
+import tempfile
+from contextlib import ExitStack
 import struct
 import sys
 import unittest
@@ -32,6 +36,50 @@ class ClientDownloaderTests(unittest.TestCase):
         paths, languages = downloader.install(manifest, lambda offered: downloader.choose(offered, "frFR"))
         self.assertEqual(list(paths), names[:4])
         self.assertEqual(languages, ["enUS", "frFR"])
+
+    def test_mac_install_resume_and_platform_isolation(self):
+        app = "Hearthstone.app/Contents/MacOS/Hearthstone"
+        assets = {"Hearthstone.exe": b"windows", app: bytes.fromhex("cffaedfe"),
+                  "Hearthstone.app/Contents/Info.plist": b"plist", "Data/OSX/dbf.unity3d": b"cards",
+                  "Strings/enUS/GLOBAL.txt": b"text"}
+        tags = {"Windows": 0x80, "OSX": 0x78, "US": 0xf8, "enUS": 0xf8}
+        manifest = b"IN\x01\x10" + struct.pack(">HI", len(tags), len(assets))
+        for tag, mask in tags.items():
+            manifest += tag.encode() + b"\0\0\1" + bytes([mask])
+        encoded = {}
+        blobs = {}
+        for name, body in assets.items():
+            digest = hashlib.md5(body).digest()
+            blob = b"BLTE" + bytes(4) + b"N" + body
+            key = hashlib.md5(blob).hexdigest()
+            encoded[digest.hex()] = key
+            blobs[key] = blob
+            manifest += name.encode() + b"\0" + digest + struct.pack(">I", len(body))
+        with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
+            root = Path(folder)
+            stack.enter_context(patch.object(sys, "argv", ["download_hearthstone.py", folder, "--languages", "enUS"]))
+            stack.enter_context(patch.object(sys, "platform", "darwin"))
+            stack.enter_context(patch.object(downloader, "config", return_value={"install": "i", "encoding": "e"}))
+            stack.enter_context(patch.object(downloader, "metadata", return_value=manifest))
+            stack.enter_context(patch.object(downloader, "encoding", return_value=encoded))
+            stack.enter_context(patch.object(downloader, "make_routes", return_value={}))
+            fetch = stack.enter_context(patch.object(downloader, "fetch", side_effect=lambda kind, key: blobs[key]))
+            downloader.main()
+            self.assertEqual((root / app).read_bytes(), assets[app])
+            self.assertFalse((root / "Hearthstone.exe").exists())
+            if os.name == "posix":
+                self.assertTrue(os.access(root / app, os.X_OK))
+                self.assertFalse(os.access(root / "Strings/enUS/GLOBAL.txt", os.X_OK))
+                (root / app).chmod(0o600)
+            fetch.reset_mock()
+            downloader.main()
+            fetch.assert_not_called()
+            if os.name == "posix":
+                self.assertTrue(os.access(root / app, os.X_OK))
+            marker = root / ".solostone-download"
+            marker.write_text(downloader.BUILD)  # Existing Windows download
+            with self.assertRaisesRegex(ValueError, "empty output folder"):
+                downloader.main()
 
     def test_file_can_move_from_an_archive_to_a_loose_object(self):
         paths = {"base": ("hash1", 6), "language": ("hash2", 7)}
