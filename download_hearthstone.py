@@ -461,6 +461,8 @@ def main():
                     handle.write(identity)
             except FileExistsError:
                 validate_output()
+        in_progress = root / ".solostone-download.in-progress"
+        in_progress.write_text(f"{identity}\n", encoding="utf-8")
         needed = 0
         for name, (_, size) in paths.items():
             target = root / name
@@ -484,7 +486,7 @@ def main():
                 return
             source = args.reuse / name if args.reuse else None
 
-            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as file:
+            with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".part", delete=False) as file:
                 temp = Path(file.name)
             try:
                 if source and matches(source, key, size):
@@ -512,6 +514,7 @@ def main():
         for i, _ in enumerate(batched_results(pool, recover, paths.items()), 1):
             if i % 250 == 0:
                 print(f"{i}/{len(paths)}", flush=True)
+        in_progress.unlink(missing_ok=True)
     if args.platform == "macos":
         print(f"Verified {len(paths):,} files. Mac application: {root / 'Hearthstone.app'}")
         return
